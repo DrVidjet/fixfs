@@ -27,8 +27,15 @@ EOF
 
 for fs in ExFAT "MS-DOS FAT32"; do
   img=$W/${fs// /_}.dmg
-  hdiutil create -quiet -size 300m -fs "$fs" -volname TEST -layout MBRSPUD "$img"
-  att=$(hdiutil attach "$img"); echo "$att"
+  att=
+  for try in 1 2 3; do  # hdiutil на раннерах иногда спотыкается — повторяем
+    rm -f "$img"
+    hdiutil create -quiet -size 300m -fs "$fs" -volname TEST -layout MBRSPUD "$img" &&
+      att=$(hdiutil attach "$img") && break
+    echo "hdiutil: попытка $try не удалась"; sleep 3
+  done
+  [ -n "$att" ] || { echo "FAIL: $fs: не создать образ диска"; FAILN=$((FAILN+1)); continue; }
+  echo "$att"
   disk=$(awk 'NR==1{print $1}' <<<"$att" | sed 's#/dev/##')
   part=$(awk '/\/Volumes\//{print $1}' <<<"$att" | sed 's#/dev/##')
   diskutil list "$disk"
