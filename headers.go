@@ -145,6 +145,10 @@ func restoreHeader(d Dev, l *Lost) error {
 	if b == nil {
 		return errors.New("не читается резервная копия")
 	}
+	if vs := volumeBytes(l.FS, b); vs > d.Size() {
+		return fmt.Errorf("ФС по своему заголовку (%s) больше раздела (%s) — испорчена таблица разделов, "+
+			"восстанавливать заголовок нельзя. Верни разметку (testdisk)", humanSize(vs), humanSize(d.Size()))
+	}
 	if _, err := d.WriteAt(b, 0); err != nil {
 		return err
 	}
@@ -153,6 +157,19 @@ func restoreHeader(d Dev, l *Lost) error {
 		_ = s.Sync()
 	}
 	return nil
+}
+
+// volumeBytes — размер тома по его загрузочному сектору.
+func volumeBytes(fs string, bs []byte) int64 {
+	switch fs {
+	case "exfat":
+		return int64(binary.LittleEndian.Uint64(bs[72:])) << bs[108]
+	case "vfat":
+		return int64(binary.LittleEndian.Uint32(bs[32:])) * int64(binary.LittleEndian.Uint16(bs[11:]))
+	case "ntfs":
+		return int64(binary.LittleEndian.Uint64(bs[40:])) * int64(binary.LittleEndian.Uint16(bs[11:]))
+	}
+	return 0
 }
 
 // exfatDirty — флаг VolumeDirty (ставится при монтировании, снимается при

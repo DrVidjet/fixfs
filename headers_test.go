@@ -35,6 +35,7 @@ func exfatRegion(ss int) []byte {
 	r := make([]byte, 12*ss)
 	copy(r[3:], "EXFAT   ")
 	r[108] = byte(map[int]int{512: 9, 4096: 12}[ss])
+	binary.LittleEndian.PutUint64(r[72:], uint64(32<<20/ss)) // том 32 МиБ
 	for s := 0; s < 9; s++ {
 		r[s*ss+ss-2], r[s*ss+ss-1] = 0x55, 0xAA
 	}
@@ -172,5 +173,22 @@ func TestUnalignedIO(t *testing.T) {
 	}
 	if readN(d, d.Size()-2, 4) != nil {
 		t.Fatal("чтение за концом должно вернуть nil")
+	}
+}
+
+// Раздел меньше тома (затёрта разметка, как с Ventoy под GPT установщика) —
+// заголовок записывать нельзя.
+func TestVolumeBiggerThanPartition(t *testing.T) {
+	d := tmpDev(t, 16<<20)
+	put(t, d, 12*512, exfatRegion(512)) // том 32 МиБ в разделе 16 МиБ
+	l := probeLost(d)
+	if l == nil {
+		t.Fatal("резервная копия не найдена")
+	}
+	if err := restoreHeader(d, l); err == nil {
+		t.Fatal("заголовок тома больше раздела записан")
+	}
+	if detectFS(d) != "" {
+		t.Fatal("раздел изменён")
 	}
 }
