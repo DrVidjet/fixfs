@@ -148,8 +148,9 @@ func restoreHeader(d Dev, l *Lost) error {
 	if _, err := d.WriteAt(b, 0); err != nil {
 		return err
 	}
+	// сырые устройства (macOS /dev/rdisk) пишут без кэша и fsync не умеют
 	if s, ok := d.(interface{ Sync() error }); ok {
-		return s.Sync()
+		_ = s.Sync()
 	}
 	return nil
 }

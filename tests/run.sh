@@ -8,7 +8,7 @@ W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 FIXFS=${FIXFS:-$W/fixfs}
 [ -x "$FIXFS" ] || (cd "$ROOT" && go build -o "$FIXFS" .) || { echo "сборка не удалась"; exit 2; }
 export HOME=$W/home; mkdir -p "$HOME"
-cd "$W"
+cd "$W" || exit 2
 mkdir src; echo "привет" > src/text.txt; head -c 200000 /dev/urandom > src/blob.bin
 
 mk() { # mk тип — чистый образ 300 МиБ
@@ -21,7 +21,7 @@ mk() { # mk тип — чистый образ 300 МиБ
   esac >/dev/null 2>&1 || { echo "mkfs $1 failed"; exit 2; }
 }
 mcopy_maybe() { command -v mcopy >/dev/null && mcopy -i vfat.img src/text.txt ::/text.txt; true; }
-poke() { printf "$3" | dd of="$1" bs=1 seek="$2" conv=notrunc status=none; }
+poke() { printf '%b' "$3" | dd of="$1" bs=1 seek="$2" conv=notrunc status=none; }
 zero() { dd if=/dev/zero of="$1" bs="$2" seek="${3:-0}" count="${4:-1}" conv=notrunc status=none; }
 
 PASS=0 FAILN=0
@@ -29,7 +29,7 @@ expect() { # expect описание ожидаемый_rc команда...
   local d=$1 want=$2; shift 2
   local out; out=$("$@" 2>&1); local rc=$?
   if [ "$rc" = "$want" ]; then PASS=$((PASS+1)); else
-    FAILN=$((FAILN+1)); echo "FAIL: $d (rc=$rc, ждали $want)"; sed 's/^/    /' <<<"$out"; fi
+    FAILN=$((FAILN+1)); echo "FAIL: $d (rc=$rc, ждали $want)"; printf '    %s\n' "${out//$'\n'/$'\n'    }"; fi
 }
 case_() { # case_ имя образ
   expect "$1: порча обнаружена" 1 "$FIXFS" -n "$2"
