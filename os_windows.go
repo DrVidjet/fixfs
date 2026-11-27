@@ -51,8 +51,8 @@ func launchedByDoubleClick() bool {
 	return n == 1
 }
 
-func needUnmount() bool { return false } // chkdsk /x сам отключает том
-func syncAll()          {}
+func needUnmount() bool  { return false } // chkdsk /x сам отключает том
+func syncAll()           {}
 func chownToUser(string) {}
 
 func userHome() string { h, _ := os.UserHomeDir(); return h }

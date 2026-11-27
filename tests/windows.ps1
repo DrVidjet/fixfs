@@ -40,3 +40,4 @@ assign letter=$($c.l)
 
 Expect "системный диск C: не трогаем" 2 @('-force', '-n', 'C:')
 if ($fail) { throw "провалено: $fail" }
+exit 0

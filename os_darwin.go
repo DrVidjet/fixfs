@@ -19,9 +19,15 @@ const (
 )
 
 func plist(args ...string) (map[string]any, error) {
-	out, err := exec.Command("diskutil", append(args, "-plist")...).Output()
+	out, err := exec.Command("diskutil", append([]string{args[0], "-plist"}, args[1:]...)...).Output()
 	if err != nil {
-		return nil, fmt.Errorf("diskutil %s: %v", strings.Join(args, " "), err)
+		msg := err.Error()
+		if ee, ok := err.(*exec.ExitError); ok && len(ee.Stderr) > 0 {
+			msg = strings.TrimSpace(string(ee.Stderr))
+		} else if len(out) > 0 {
+			msg = strings.TrimSpace(string(out))
+		}
+		return nil, fmt.Errorf("diskutil %s: %s", strings.Join(args, " "), msg)
 	}
 	c := exec.Command("plutil", "-convert", "json", "-o", "-", "-")
 	c.Stdin = strings.NewReader(string(out))

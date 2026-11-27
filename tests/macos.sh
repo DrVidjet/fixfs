@@ -28,8 +28,10 @@ EOF
 for fs in ExFAT "MS-DOS FAT32"; do
   img=$W/${fs// /_}.dmg
   hdiutil create -quiet -size 300m -fs "$fs" -volname TEST -layout MBRSPUD "$img"
-  disk=$(hdiutil attach "$img" | awk 'NR==1{print $1}' | sed 's#/dev/##')
-  part=${disk}s1
+  att=$(hdiutil attach "$img"); echo "$att"
+  disk=$(awk 'NR==1{print $1}' <<<"$att" | sed 's#/dev/##')
+  part=$(awk '/\/Volumes\//{print $1}' <<<"$att" | sed 's#/dev/##')
+  diskutil list "$disk"
   diskutil unmount "/dev/$part" >/dev/null
 
   expect "$fs: чистый" 0 -force -n "$part"
