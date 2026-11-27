@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+      - name: go vet (linux / windows / darwin)
+        run: for os in linux windows darwin; do GOOS=$os go vet ./... || exit 1; done
+      - name: shellcheck
+        run: shellcheck tests/run.sh
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: sudo apt-get update && sudo apt-get install -y exfatprogs dosfstools ntfs-3g e2fsprogs mtools
+      - run: go test ./...
+      - name: образы exFAT / FAT32 / NTFS / ext4
+        run: ./tests/run.sh
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test ./...
+      - run: go build -o fixfs.exe .
+      - name: VHD-диски exFAT / NTFS / FAT32 + chkdsk
+        shell: pwsh
+        run: ./tests/windows.ps1
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - run: go test ./...
+      - run: go build -o fixfs .
+      - name: образ диска exFAT / FAT32 + fsck
+        run: ./tests/macos.sh
